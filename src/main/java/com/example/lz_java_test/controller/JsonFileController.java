@@ -55,7 +55,8 @@ public class JsonFileController {
      */
     private boolean isDevRequest() {
         try {
-            HttpServletRequest request = ((ServletRequestAttributes) RequestContextHolder.currentRequestAttributes()).getRequest();
+            HttpServletRequest request = ((ServletRequestAttributes) RequestContextHolder.currentRequestAttributes())
+                    .getRequest();
             Cookie[] cookies = request.getCookies();
             if (cookies != null) {
                 for (Cookie cookie : cookies) {
@@ -135,18 +136,18 @@ public class JsonFileController {
     }
 
     /**
-     *  读取 三体小说 第一部 数据
+     * 读取 三体小说 第一部 数据
      */
     @GetMapping("/threeBody.one")
     public Map<String, Object> threeBody1() {
         Map<String, Object> response = new HashMap<>();
-        
+
         try {
             byte[] jsonBytes = loadDataBytes("data/threeBody/threeBody1.json");
-            
+
             if (jsonBytes == null) {
                 System.err.println("文件不存在: data/threeBody/threeBody1.json");
-                
+
                 // 返回标准错误格式
                 response.put("success", false);
                 response.put("code", 404);
@@ -154,53 +155,51 @@ public class JsonFileController {
                 response.put("timestamp", System.currentTimeMillis());
                 return response;
             }
-            
+
             {
                 Map<String, Object> data = objectMapper.readValue(
-                    jsonBytes, 
-                    new TypeReference<Map<String, Object>>() {}
-                );
-                
+                        jsonBytes,
+                        new TypeReference<Map<String, Object>>() {
+                        });
+
                 // 构建标准成功响应
                 // Map<String, Object> result = new HashMap<>();
                 // result.put("content", data);
                 // result.put("fileInfo", Map.of(
-                //     "fileName", "threeBody1.json",
-                //     "totalItems", data.size()
+                // "fileName", "threeBody1.json",
+                // "totalItems", data.size()
                 // ));
-                
+
                 response.put("success", true);
                 response.put("code", 200);
                 response.put("message", "数据获取成功");
                 response.put("data", data);
                 // response.put("timestamp", System.currentTimeMillis());
                 response.put("time", LocalDateTime.now()
-                .format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")));
-                
-                
+                        .format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")));
+
                 return response;
             }
-            
+
         } catch (IOException e) {
             System.err.println("读取 JSON 失败: " + e.getMessage());
             e.printStackTrace();
-            
+
             response.put("success", false);
             response.put("code", 500);
             response.put("message", "读取数据失败: " + e.getMessage());
             response.put("timestamp", System.currentTimeMillis());
-            
+
             return response;
         }
     }
 
     /**
-     *  读取 三体小说 数据
+     * 读取 三体小说 数据
      */
     @PostMapping("/threeBody")
     public Map<String, Object> threeBody(
-            @RequestBody ThreeBodyRequest request
-    ) {
+            @RequestBody ThreeBodyRequest request) {
 
         Map<String, Object> response = new HashMap<>();
 
@@ -215,8 +214,7 @@ public class JsonFileController {
         Map<Integer, String> fileMap = Map.of(
                 1, "threeBody1.json",
                 2, "threeBody2.json",
-                3, "threeBody3.json"
-        );
+                3, "threeBody3.json");
 
         String fileName = fileMap.get(part);
         if (fileName == null) {
@@ -230,10 +228,10 @@ public class JsonFileController {
 
         try {
             byte[] jsonBytes = loadDataBytes(path);
-            
+
             if (jsonBytes == null) {
                 System.err.println("文件不存在: " + path);
-                
+
                 // 返回标准错误格式
                 response.put("success", false);
                 response.put("code", 404);
@@ -244,10 +242,10 @@ public class JsonFileController {
 
             {
                 Map<String, Object> data = objectMapper.readValue(
-                    jsonBytes, 
-                    new TypeReference<Map<String, Object>>() {}
-                );
-                
+                        jsonBytes,
+                        new TypeReference<Map<String, Object>>() {
+                        });
+
                 response.put("message", "数据获取成功");
                 response.put("data", data);
                 // 这里先简单返回文件名，方便你测试
@@ -269,12 +267,11 @@ public class JsonFileController {
     }
 
     /**
-     *  获取小说列表数据（不含章节内容）
+     * 获取小说列表数据（不含章节内容）
      */
     @PostMapping("/getNovelList")
     public Map<String, Object> getNovelList(
-            @RequestBody NovelRequest request
-    ) {
+            @RequestBody NovelRequest request) {
 
         Map<String, Object> response = new HashMap<>();
 
@@ -293,19 +290,18 @@ public class JsonFileController {
             return getUnsheathedList(response);
         }
 
-        String folderPath =
-            (folderName == null || folderName.isBlank())
-            ? "data/"
-            : "data/" + folderName + '/';
+        String folderPath = (folderName == null || folderName.isBlank())
+                ? "data/"
+                : "data/" + folderName + '/';
 
         String path = folderPath + novelName + ".json";
 
         try {
             byte[] jsonBytes = loadDataBytes(path);
-            
+
             if (jsonBytes == null) {
                 System.err.println("文件不存在: " + path);
-                
+
                 response.put("success", false);
                 response.put("code", 404);
                 response.put("message", "文件不存在");
@@ -315,13 +311,13 @@ public class JsonFileController {
 
             {
                 Map<String, Object> data = objectMapper.readValue(
-                    jsonBytes, 
-                    new TypeReference<Map<String, Object>>() {}
-                );
-                
+                        jsonBytes,
+                        new TypeReference<Map<String, Object>>() {
+                        });
+
                 // 只返回小说基本信息和章节列表（不包含章节内容）
                 Map<String, Object> novelInfo = new HashMap<>();
-                
+
                 // 复制基本信息
                 for (Map.Entry<String, Object> entry : data.entrySet()) {
                     String key = entry.getKey().toString();
@@ -329,18 +325,18 @@ public class JsonFileController {
                         novelInfo.put(entry.getKey(), entry.getValue());
                     }
                 }
-                
+
                 // 如果有卷信息，处理卷和章节信息（不包含内容）
                 Object volumeObj = data.get("volume");
                 if (volumeObj instanceof java.util.List) {
                     java.util.List<?> fullVolumes = (java.util.List<?>) volumeObj;
                     java.util.List<Map<String, Object>> simplifiedVolumes = new ArrayList<>();
-                    
+
                     for (Object volumeItem : fullVolumes) {
                         if (volumeItem instanceof Map) {
                             Map<?, ?> fullVolume = (Map<?, ?>) volumeItem;
                             Map<String, Object> simpleVolume = new HashMap<>();
-                            
+
                             // 复制卷的基本信息
                             for (Map.Entry<?, ?> volumeEntry : fullVolume.entrySet()) {
                                 String volumeKey = volumeEntry.getKey().toString();
@@ -348,18 +344,18 @@ public class JsonFileController {
                                     simpleVolume.put(volumeKey, volumeEntry.getValue());
                                 }
                             }
-                            
+
                             // 处理卷中的章节（不包含内容）
                             Object chaptersObj = fullVolume.get("chapters");
                             if (chaptersObj instanceof java.util.List) {
                                 java.util.List<?> fullChapters = (java.util.List<?>) chaptersObj;
                                 java.util.List<Map<String, Object>> simplifiedChapters = new ArrayList<>();
-                                
+
                                 for (Object chapter : fullChapters) {
                                     if (chapter instanceof Map) {
                                         Map<?, ?> fullChapter = (Map<?, ?>) chapter;
                                         Map<String, Object> simpleChapter = new HashMap<>();
-                                        
+
                                         // 只保留章节ID、标题和其他信息，但不包含内容
                                         for (Map.Entry<?, ?> chapterEntry : fullChapter.entrySet()) {
                                             String keyStr = chapterEntry.getKey().toString();
@@ -367,18 +363,18 @@ public class JsonFileController {
                                                 simpleChapter.put(keyStr, chapterEntry.getValue());
                                             }
                                         }
-                                        
+
                                         simplifiedChapters.add(simpleChapter);
                                     }
                                 }
-                                
+
                                 simpleVolume.put("chapters", simplifiedChapters);
                             }
-                            
+
                             simplifiedVolumes.add(simpleVolume);
                         }
                     }
-                    
+
                     novelInfo.put("volume", simplifiedVolumes);
                 } else {
                     // 如果没有卷信息，直接处理章节（兼容之前的数据结构）
@@ -386,12 +382,12 @@ public class JsonFileController {
                     if (chaptersObj instanceof java.util.List) {
                         java.util.List<?> fullChapters = (java.util.List<?>) chaptersObj;
                         java.util.List<Map<String, Object>> simplifiedChapters = new ArrayList<>();
-                        
+
                         for (Object chapter : fullChapters) {
                             if (chapter instanceof Map) {
                                 Map<?, ?> fullChapter = (Map<?, ?>) chapter;
                                 Map<String, Object> simpleChapter = new HashMap<>();
-                                
+
                                 // 只保留章节ID、标题和其他信息，但不包含内容
                                 for (Map.Entry<?, ?> chapterEntry : fullChapter.entrySet()) {
                                     String keyStr = chapterEntry.getKey().toString();
@@ -399,15 +395,15 @@ public class JsonFileController {
                                         simpleChapter.put(keyStr, chapterEntry.getValue());
                                     }
                                 }
-                                
+
                                 simplifiedChapters.add(simpleChapter);
                             }
                         }
-                        
+
                         novelInfo.put("chapters", simplifiedChapters);
                     }
                 }
-                
+
                 response.put("message", "小说列表数据获取成功");
                 response.put("data", novelInfo);
                 response.put("success", true);
@@ -428,12 +424,11 @@ public class JsonFileController {
     }
 
     /**
-     *  获取小说章节内容信息接口
+     * 获取小说章节内容信息接口
      */
     @PostMapping("/getNovelChapterContent")
     public Map<String, Object> getNovelChapterContent(
-            @RequestBody NovelRequest request
-    ) {
+            @RequestBody NovelRequest request) {
 
         Map<String, Object> response = new HashMap<>();
 
@@ -460,19 +455,18 @@ public class JsonFileController {
             return getUnsheathedChapterContent(response, chapterId);
         }
 
-        String folderPath =
-            (folderName == null || folderName.isBlank())
-            ? "data/"
-            : "data/" + folderName + '/';
+        String folderPath = (folderName == null || folderName.isBlank())
+                ? "data/"
+                : "data/" + folderName + '/';
 
         String path = folderPath + novelName + ".json";
 
         try {
             byte[] jsonBytes = loadDataBytes(path);
-            
+
             if (jsonBytes == null) {
                 System.err.println("文件不存在: " + path);
-                
+
                 response.put("success", false);
                 response.put("code", 404);
                 response.put("message", "文件不存在");
@@ -482,15 +476,15 @@ public class JsonFileController {
 
             {
                 Map<String, Object> data = objectMapper.readValue(
-                    jsonBytes, 
-                    new TypeReference<Map<String, Object>>() {}
-                );
-                
+                        jsonBytes,
+                        new TypeReference<Map<String, Object>>() {
+                        });
+
                 // 查找指定章节的内容
                 Object chaptersObj = data.get("chapters");
                 if (chaptersObj instanceof java.util.List) {
                     java.util.List<?> chaptersList = (java.util.List<?>) chaptersObj;
-                    
+
                     Object targetChapter = null;
                     for (Object chapter : chaptersList) {
                         if (chapter instanceof Map) {
@@ -502,7 +496,7 @@ public class JsonFileController {
                             }
                         }
                     }
-                    
+
                     if (targetChapter != null) {
                         response.put("message", "章节内容获取成功");
                         response.put("data", targetChapter); // 返回完整章节信息（包含内容）
@@ -536,14 +530,13 @@ public class JsonFileController {
             return response;
         }
     }
-    
+
     /**
-     *  读取 小说 数据 (保留原有接口兼容旧版)
+     * 读取 小说 数据 (保留原有接口兼容旧版)
      */
     @PostMapping("/getNovelData")
     public Map<String, Object> getNovelData(
-            @RequestBody NovelRequest request
-    ) {
+            @RequestBody NovelRequest request) {
 
         Map<String, Object> response = new HashMap<>();
 
@@ -561,19 +554,18 @@ public class JsonFileController {
             return response;
         }
 
-        String folderPath =
-            (folderName == null || folderName.isBlank())
-            ? "data/"
-            : "data/" + folderName + '/';
+        String folderPath = (folderName == null || folderName.isBlank())
+                ? "data/"
+                : "data/" + folderName + '/';
 
         String path = folderPath + novelName + ".json";
 
         try {
             byte[] jsonBytes = loadDataBytes(path);
-            
+
             if (jsonBytes == null) {
                 System.err.println("文件不存在: " + path);
-                
+
                 // 返回标准错误格式
                 response.put("success", false);
                 response.put("code", 404);
@@ -584,17 +576,17 @@ public class JsonFileController {
 
             {
                 Map<String, Object> data = objectMapper.readValue(
-                    jsonBytes, 
-                    new TypeReference<Map<String, Object>>() {}
-                );
-                
+                        jsonBytes,
+                        new TypeReference<Map<String, Object>>() {
+                        });
+
                 // 如果指定了章节ID，则只返回该章节的数据
                 if (chapterId != null) {
                     // 尝试从data中获取chapters数组
                     Object chaptersObj = data.get("chapters");
                     if (chaptersObj instanceof java.util.List) {
                         java.util.List<?> chaptersList = (java.util.List<?>) chaptersObj;
-                        
+
                         // 查找对应ID的章节
                         Object targetChapter = null;
                         for (Object chapter : chaptersList) {
@@ -607,7 +599,7 @@ public class JsonFileController {
                                 }
                             }
                         }
-                        
+
                         if (targetChapter != null) {
                             response.put("message", "章节数据获取成功");
                             response.put("data", targetChapter); // 只返回指定章节
@@ -629,7 +621,7 @@ public class JsonFileController {
                     response.put("message", "小说数据获取成功");
                     response.put("data", data);
                 }
-                
+
                 // 这里先简单返回文件名，方便你测试
                 response.put("success", true);
                 response.put("code", 200);
@@ -649,18 +641,18 @@ public class JsonFileController {
     }
 
     /**
-     *  每日弹窗 数据
+     * 每日弹窗 数据
      */
     @GetMapping("/pop.daily")
     public Map<String, Object> popDaily() {
         Map<String, Object> response = new HashMap<>();
-        
+
         try {
             byte[] jsonBytes = loadDataBytes("data/daily.json");
-            
+
             if (jsonBytes == null) {
                 System.err.println("文件不存在: data/daily.json 且远程地址不可用");
-                
+
                 // 返回标准错误格式
                 response.put("success", false);
                 response.put("code", 404);
@@ -668,30 +660,30 @@ public class JsonFileController {
                 response.put("timestamp", System.currentTimeMillis());
                 return response;
             }
-            
+
             Map<String, Object> data = objectMapper.readValue(
-                jsonBytes, 
-                new TypeReference<Map<String, Object>>() {}
-            );
-            
+                    jsonBytes,
+                    new TypeReference<Map<String, Object>>() {
+                    });
+
             response.put("success", true);
             response.put("code", 200);
             response.put("message", "数据获取成功");
             response.put("data", data);
             response.put("time", LocalDateTime.now()
-            .format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")));
-            
+                    .format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")));
+
             return response;
-            
+
         } catch (IOException e) {
             System.err.println("读取 JSON 失败: " + e.getMessage());
             e.printStackTrace();
-            
+
             response.put("success", false);
             response.put("code", 500);
             response.put("message", "读取数据失败: " + e.getMessage());
             response.put("timestamp", System.currentTimeMillis());
-            
+
             return response;
         }
     }
@@ -700,26 +692,33 @@ public class JsonFileController {
      * 读取 data/ 下数据：按请求 cookie（env=true → 本地 dev 地址，否则生产地址）
      * 拼接（数据基础地址 + 去掉 data/ 前缀的相对路径），
      * 失败时回退本地 classpath data/xxx.json
+     * 
      * @return JSON 字节内容；本地文件也不存在时返回 null
      */
     private byte[] loadDataBytes(String relativePath) {
         String baseUrl = resolveBaseUrl();
         if (baseUrl != null && !baseUrl.isBlank()) {
             String remoteUrl = baseUrl + relativePath.replaceFirst("^data/", "");
-            try (InputStream in = new java.net.URI(remoteUrl).toURL().openStream()) {
-                byte[] bytes = in.readAllBytes();
-                // 简单校验内容是 JSON，防止远程 404 时拿到 HTML 页面
-                String head = new String(bytes, 0, Math.min(bytes.length, 16), StandardCharsets.UTF_8).trim();
-                if (head.startsWith("{") || head.startsWith("[")) {
-                    System.out.println("远程读取数据成功: " + remoteUrl);
-                    return bytes;
+            try {
+                // 设置连接/读取超时，避免远程无响应时接口一直阻塞导致超时
+                java.net.URLConnection connection = new java.net.URI(remoteUrl).toURL().openConnection();
+                connection.setConnectTimeout(5000);
+                connection.setReadTimeout(20000);
+                try (InputStream in = connection.getInputStream()) {
+                    byte[] bytes = in.readAllBytes();
+                    // 简单校验内容是 JSON，防止远程 404 时拿到 HTML 页面
+                    String head = new String(bytes, 0, Math.min(bytes.length, 16), StandardCharsets.UTF_8).trim();
+                    if (head.startsWith("{") || head.startsWith("[")) {
+                        System.out.println("远程读取数据成功: " + remoteUrl);
+                        return bytes;
+                    }
+                    System.err.println("远程返回非 JSON 内容，回退本地文件: " + remoteUrl);
                 }
-                System.err.println("远程返回非 JSON 内容，回退本地文件: " + remoteUrl);
             } catch (Exception e) {
                 System.err.println("远程读取数据失败，回退本地文件 " + relativePath + ": " + e.getMessage());
             }
         }
-        
+
         ClassPathResource resource = new ClassPathResource(relativePath);
         if (!resource.exists()) {
             return null;
@@ -733,18 +732,18 @@ public class JsonFileController {
     }
 
     /**
-     *  每日弹窗 数据 V2版本 - 返回优化后的数据格式，支持随机选择和每日只显示一次
+     * 每日弹窗 数据 V2版本 - 返回优化后的数据格式，支持随机选择和每日只显示一次
      */
     @GetMapping("/pop.daily.v2")
     public Map<String, Object> popDailyV2(HttpServletRequest request, HttpServletResponse response) {
         Map<String, Object> responseData = new HashMap<>();
-        
+
         try {
             byte[] jsonBytes = loadDataBytes("data/daily.json");
-            
+
             if (jsonBytes == null) {
                 System.err.println("文件不存在: data/daily.json 且远程地址不可用");
-                
+
                 responseData.put("success", false);
                 responseData.put("code", 404);
                 responseData.put("message", "文件不存在");
@@ -753,11 +752,11 @@ public class JsonFileController {
                         .format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")));
                 return responseData;
             }
-            
+
             // 获取当前日期（用于cookie标识）
             String currentDate = LocalDate.now().toString();
             String cookieName = "daily_popup_shown_" + currentDate;
-            
+
             // 检查cookie是否存在，判断今天是否已经显示过
             boolean hasShownToday = false;
             Cookie[] cookies = request.getCookies();
@@ -769,16 +768,16 @@ public class JsonFileController {
                     }
                 }
             }
-            
+
             // 如果已经显示过，仍然返回完整数据（便于验证随机能力）
             if (hasShownToday) {
                 // 读取数据以返回完整数据（优先远程，失败回退本地）
                 {
                     Map<String, Object> originalData = objectMapper.readValue(
-                        jsonBytes, 
-                        new TypeReference<Map<String, Object>>() {}
-                    );
-                    
+                            jsonBytes,
+                            new TypeReference<Map<String, Object>>() {
+                            });
+
                     // 获取列表并随机选择一个（即使已经显示过，也重新随机选择用于验证）
                     Object listObj = originalData.get("list");
                     Map<String, Object> selectedData = null;
@@ -792,13 +791,13 @@ public class JsonFileController {
                             }
                         }
                     }
-                    
+
                     // 构建dailyData
                     Map<String, Object> dailyData = new HashMap<>();
                     if (selectedData != null) {
                         dailyData.put("title", selectedData.get("title"));
                         dailyData.put("type", selectedData.get("type"));
-                        
+
                         // 处理style对象
                         Object styleObj = selectedData.get("style");
                         if (styleObj instanceof Map) {
@@ -810,7 +809,7 @@ public class JsonFileController {
                             defaultStyle.put("lineHeight", 1.6);
                             dailyData.put("style", defaultStyle);
                         }
-                        
+
                         // 处理data数组
                         Object dataObj = selectedData.get("data");
                         if (dataObj instanceof java.util.List) {
@@ -828,13 +827,13 @@ public class JsonFileController {
                         dailyData.put("style", defaultStyle);
                         dailyData.put("data", Arrays.asList("", ""));
                     }
-                    
+
                     Map<String, Object> data = new HashMap<>();
                     data.put("type", "daily");
                     data.put("hasShownToday", true);
                     // data.put("dailyData", dailyData);
                     data.put("dailyData", null);
-                    
+
                     responseData.put("success", true);
                     responseData.put("code", 200);
                     responseData.put("message", "今日弹窗已显示过");
@@ -845,14 +844,14 @@ public class JsonFileController {
                     return responseData;
                 }
             }
-            
+
             // 第一次调用，读取数据（优先远程，失败回退本地）
             {
                 Map<String, Object> originalData = objectMapper.readValue(
-                    jsonBytes, 
-                    new TypeReference<Map<String, Object>>() {}
-                );
-                
+                        jsonBytes,
+                        new TypeReference<Map<String, Object>>() {
+                        });
+
                 // 获取列表并随机选择一个
                 Object listObj = originalData.get("list");
                 Map<String, Object> selectedData = null;
@@ -866,13 +865,13 @@ public class JsonFileController {
                         }
                     }
                 }
-                
+
                 // 构建dailyData
                 Map<String, Object> dailyData = new HashMap<>();
                 if (selectedData != null) {
                     dailyData.put("title", selectedData.get("title"));
                     dailyData.put("type", selectedData.get("type"));
-                    
+
                     // 处理style对象
                     Object styleObj = selectedData.get("style");
                     if (styleObj instanceof Map) {
@@ -884,7 +883,7 @@ public class JsonFileController {
                         defaultStyle.put("lineHeight", 1.6);
                         dailyData.put("style", defaultStyle);
                     }
-                    
+
                     // 处理data数组
                     Object dataObj = selectedData.get("data");
                     if (dataObj instanceof java.util.List) {
@@ -902,19 +901,19 @@ public class JsonFileController {
                     dailyData.put("style", defaultStyle);
                     dailyData.put("data", Arrays.asList("", ""));
                 }
-                
+
                 // 设置cookie，标记今天已经显示过
                 Cookie shownCookie = new Cookie(cookieName, "true");
                 shownCookie.setMaxAge(24 * 60 * 60); // 24小时有效期
                 shownCookie.setPath("/"); // 对所有路径有效
                 response.addCookie(shownCookie);
-                
+
                 // 构建响应数据
                 Map<String, Object> data = new HashMap<>();
                 data.put("type", "daily");
                 data.put("hasShownToday", false); // 第一次调用时为false
                 data.put("dailyData", dailyData);
-                
+
                 responseData.put("success", true);
                 responseData.put("code", 200);
                 responseData.put("message", "数据获取成功");
@@ -922,21 +921,21 @@ public class JsonFileController {
                 responseData.put("data", data);
                 responseData.put("time", LocalDateTime.now()
                         .format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")));
-                
+
                 return responseData;
             }
-            
+
         } catch (IOException e) {
             System.err.println("读取 JSON 失败: " + e.getMessage());
             e.printStackTrace();
-            
+
             responseData.put("success", false);
             responseData.put("code", 500);
             responseData.put("message", "读取数据失败: " + e.getMessage());
             responseData.put("env", resolveEnv());
             responseData.put("time", LocalDateTime.now()
                     .format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")));
-            
+
             return responseData;
         }
     }
@@ -948,27 +947,27 @@ public class JsonFileController {
         try {
             // 剑来小说包含多个卷，从volume1.json开始自动查找存在的卷文件
             java.util.List<Map<String, Object>> volumes = new ArrayList<>();
-            
+
             // 动态查找卷文件，从第1卷开始
             int volumeNum = 1;
             while (true) {
                 String volumePath = "data/unsheathed/volume" + volumeNum + ".json";
                 byte[] jsonBytes = loadDataBytes(volumePath);
-                
+
                 if (jsonBytes == null) {
                     // 如果找不到当前卷文件，则停止查找
                     break;
                 }
-                
+
                 {
                     Map<String, Object> volumeData = objectMapper.readValue(
-                        jsonBytes, 
-                        new TypeReference<Map<String, Object>>() {}
-                    );
-                    
+                            jsonBytes,
+                            new TypeReference<Map<String, Object>>() {
+                            });
+
                     // 处理卷信息，移除章节内容
                     Map<String, Object> simpleVolume = new HashMap<>();
-                    
+
                     // 复制卷的基本信息
                     for (Map.Entry<String, Object> entry : volumeData.entrySet()) {
                         String key = entry.getKey().toString();
@@ -976,18 +975,18 @@ public class JsonFileController {
                             simpleVolume.put(key, entry.getValue());
                         }
                     }
-                    
+
                     // 处理章节（不包含内容）
                     Object chaptersObj = volumeData.get("chapters");
                     if (chaptersObj instanceof java.util.List) {
                         java.util.List<?> fullChapters = (java.util.List<?>) chaptersObj;
                         java.util.List<Map<String, Object>> simplifiedChapters = new ArrayList<>();
-                        
+
                         for (Object chapter : fullChapters) {
                             if (chapter instanceof Map) {
                                 Map<?, ?> fullChapter = (Map<?, ?>) chapter;
                                 Map<String, Object> simpleChapter = new HashMap<>();
-                                
+
                                 // 只保留章节ID、标题和其他信息，但不包含内容
                                 for (Map.Entry<?, ?> chapterEntry : fullChapter.entrySet()) {
                                     String keyStr = chapterEntry.getKey().toString();
@@ -995,26 +994,26 @@ public class JsonFileController {
                                         simpleChapter.put(keyStr, chapterEntry.getValue());
                                     }
                                 }
-                                
+
                                 simplifiedChapters.add(simpleChapter);
                             }
                         }
-                        
+
                         simpleVolume.put("chapters", simplifiedChapters);
                     }
-                    
+
                     volumes.add(simpleVolume);
                 }
-                
+
                 volumeNum++;
             }
-            
+
             // 构建响应
             Map<String, Object> novelInfo = new HashMap<>();
             novelInfo.put("title", "剑来");
             novelInfo.put("author", "烽火戏诸侯");
             novelInfo.put("volumes", volumes);
-            
+
             response.put("message", "剑来小说列表数据获取成功");
             response.put("data", novelInfo);
             response.put("success", true);
@@ -1042,23 +1041,23 @@ public class JsonFileController {
             while (true) {
                 String volumePath = "data/unsheathed/volume" + volumeNum + ".json";
                 byte[] jsonBytes = loadDataBytes(volumePath);
-                
+
                 if (jsonBytes == null) {
                     // 如果找不到当前卷文件，则停止查找
                     break;
                 }
-                
+
                 {
                     Map<String, Object> volumeData = objectMapper.readValue(
-                        jsonBytes, 
-                        new TypeReference<Map<String, Object>>() {}
-                    );
-                    
+                            jsonBytes,
+                            new TypeReference<Map<String, Object>>() {
+                            });
+
                     // 在当前卷中查找指定章节
                     Object chaptersObj = volumeData.get("chapters");
                     if (chaptersObj instanceof java.util.List) {
                         java.util.List<?> fullChapters = (java.util.List<?>) chaptersObj;
-                        
+
                         for (Object chapter : fullChapters) {
                             if (chapter instanceof Map) {
                                 Map<?, ?> chapterMap = (Map<?, ?>) chapter;
@@ -1070,27 +1069,27 @@ public class JsonFileController {
                                     response.put("chapterId", chapterId);
                                     response.put("success", true);
                                     response.put("code", 200);
-                                    
+
                                     response.put("file", "unsheathed");
                                     response.put("time", LocalDateTime.now()
                                             .format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")));
-                                    
+
                                     return response;
                                 }
                             }
                         }
                     }
                 }
-                
+
                 volumeNum++;
             }
-            
+
             // 如果遍历完所有卷都没有找到指定章节
             response.put("success", false);
             response.put("code", 404);
             response.put("message", "未找到指定章节");
             return response;
-            
+
         } catch (Exception e) {
             response.put("success", false);
             response.put("code", 500);
@@ -1099,7 +1098,7 @@ public class JsonFileController {
         }
     }
 
-        /**
+    /**
      * 获取特定卷的信息
      */
     @PostMapping("/getNovelVolume")
@@ -1143,9 +1142,9 @@ public class JsonFileController {
 
         try {
             Map<String, Object> volumeData = objectMapper.readValue(
-                jsonBytes,
-                new TypeReference<Map<String, Object>>() {}
-            );
+                    jsonBytes,
+                    new TypeReference<Map<String, Object>>() {
+                    });
 
             // 处理章节（移除内容字段）
             Object chaptersObj = volumeData.get("chapters");
@@ -1162,7 +1161,7 @@ public class JsonFileController {
                         for (Map.Entry<?, ?> chapterEntry : fullChapter.entrySet()) {
                             String keyStr = chapterEntry.getKey().toString();
                             // if (!"content".equalsIgnoreCase(keyStr)) {
-                                simpleChapter.put(keyStr, chapterEntry.getValue());
+                            simpleChapter.put(keyStr, chapterEntry.getValue());
                             // }
                         }
 

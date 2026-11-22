@@ -33,3 +33,8 @@ src
                 ├── threeBody1.json
                 ├── threeBody2.json
                 └── threeBody3.json
+
+## 待办事项（TODO）
+
+- [ ] 优化小说数据获取：`getNovelList`(unsheathed) / `getUnsheathedChapterContent` 目前会顺序下载并完整解析所有卷文件（含章节正文 content），仅用于返回列表或查找章节，耗时长。改为读取轻量目录索引文件（不含 content），避免下载完整正文。
+- [ ] 对齐 `app.data.base-url`：线上实际使用 `https://www.greedywolfpersonal.top:52772/static/text/`，仓库当前为 `http://103.236.89.43:52772/static/text/`（该端口为 HTTPS，HTTP 会被拒绝），需同步。
