@@ -5,6 +5,7 @@ import com.example.lz_java_test.dto.ThreeBodyRequest;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -15,6 +16,8 @@ import org.springframework.web.bind.annotation.RestController;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -34,6 +37,57 @@ public class JsonFileController {
     @Autowired
     private ObjectMapper objectMapper; // Spring Boot 自动配置的 Jackson ObjectMapper
 
+    /**
+     * data/ 目录数据的远程基础地址（app.data.base-url，前缀可能变化，变化时只需改配置）
+     * 本地路径 data/xxx.json 对应 远程地址 + xxx.json；留空则只读本地文件
+     */
+    @Value("${app.data.base-url:}")
+    private String dataBaseUrl;
+
+    /**
+     * dev（本地）数据基础地址，前端本地请求带 cookie env=true 时启用
+     */
+    @Value("${app.data.base-url.dev:}")
+    private String devDataBaseUrl;
+
+    /**
+     * 是否为本地开发请求：前端本地环境会设置 cookie env=true
+     */
+    private boolean isDevRequest() {
+        try {
+            HttpServletRequest request = ((ServletRequestAttributes) RequestContextHolder.currentRequestAttributes()).getRequest();
+            Cookie[] cookies = request.getCookies();
+            if (cookies != null) {
+                for (Cookie cookie : cookies) {
+                    if ("env".equals(cookie.getName()) && "true".equalsIgnoreCase(cookie.getValue())) {
+                        return true;
+                    }
+                }
+            }
+        } catch (IllegalStateException e) {
+            // 无请求上下文（非 HTTP 调用场景），按生产处理
+        }
+        return false;
+    }
+
+    /**
+     * 当前请求应使用的数据基础地址：带 env=true cookie 走本地 dev 地址，否则走生产地址
+     */
+    private String resolveBaseUrl() {
+        if (isDevRequest() && devDataBaseUrl != null && !devDataBaseUrl.isBlank()) {
+            return devDataBaseUrl;
+        }
+        return dataBaseUrl;
+    }
+
+    /**
+     * 环境标识：dev = 本地，prod = 线上（默认）
+     * 判断依据：请求是否携带前端本地环境设置的 env=true cookie
+     */
+    private String resolveEnv() {
+        return isDevRequest() ? "dev" : "prod";
+    }
+
     @GetMapping("/test")
     public Map<String, Object> getTest() {
         Map<String, Object> response = new HashMap<>();
@@ -52,11 +106,11 @@ public class JsonFileController {
      */
     @GetMapping("/trisomy/raw")
     public String getUsersRaw() throws IOException {
-        // 从 resources 目录下读取文件
-        ClassPathResource resource = new ClassPathResource("data/trisomy.json");
-        try (InputStream inputStream = resource.getInputStream()) {
-            return new String(inputStream.readAllBytes(), StandardCharsets.UTF_8);
+        byte[] jsonBytes = loadDataBytes("data/trisomy.json");
+        if (jsonBytes == null) {
+            throw new IOException("data/trisomy.json 不存在");
         }
+        return new String(jsonBytes, StandardCharsets.UTF_8);
     }
 
     /**
@@ -64,15 +118,14 @@ public class JsonFileController {
      */
     @GetMapping("/trisomy/map")
     public Map<String, Object> getUsersMap() throws IOException {
-        ClassPathResource resource = new ClassPathResource("data/trisomy.json");
-        System.out.println("文件是否存在: " + resource.exists()); // 应该输出 true
-        if (!resource.exists()) {
-            System.err.println("文件不存在: data/users.json");
+        byte[] jsonBytes = loadDataBytes("data/trisomy.json");
+        if (jsonBytes == null) {
+            System.err.println("文件不存在: data/trisomy.json");
             return Map.of();
         }
-        try (InputStream inputStream = resource.getInputStream()) {
+        try {
             // ✅ 显式指定泛型类型，避免 unchecked 警告
-            return objectMapper.readValue(inputStream, new TypeReference<Map<String, Object>>() {
+            return objectMapper.readValue(jsonBytes, new TypeReference<Map<String, Object>>() {
             });
         } catch (IOException e) {
             System.err.println("读取 JSON 失败: " + e.getMessage());
@@ -89,10 +142,9 @@ public class JsonFileController {
         Map<String, Object> response = new HashMap<>();
         
         try {
-            ClassPathResource resource = new ClassPathResource("data/threeBody/threeBody1.json");
-            System.out.println("文件是否存在: " + resource.exists());
+            byte[] jsonBytes = loadDataBytes("data/threeBody/threeBody1.json");
             
-            if (!resource.exists()) {
+            if (jsonBytes == null) {
                 System.err.println("文件不存在: data/threeBody/threeBody1.json");
                 
                 // 返回标准错误格式
@@ -103,9 +155,9 @@ public class JsonFileController {
                 return response;
             }
             
-            try (InputStream inputStream = resource.getInputStream()) {
+            {
                 Map<String, Object> data = objectMapper.readValue(
-                    inputStream, 
+                    jsonBytes, 
                     new TypeReference<Map<String, Object>>() {}
                 );
                 
@@ -177,10 +229,9 @@ public class JsonFileController {
         String path = "data/threeBody/" + fileName;
 
         try {
-            ClassPathResource resource = new ClassPathResource(path);
-            System.out.println("文件是否存在: " + resource.exists());
+            byte[] jsonBytes = loadDataBytes(path);
             
-            if (!resource.exists()) {
+            if (jsonBytes == null) {
                 System.err.println("文件不存在: " + path);
                 
                 // 返回标准错误格式
@@ -191,10 +242,9 @@ public class JsonFileController {
                 return response;
             }
 
-            try (InputStream inputStream = resource.getInputStream()) {
-
+            {
                 Map<String, Object> data = objectMapper.readValue(
-                    inputStream, 
+                    jsonBytes, 
                     new TypeReference<Map<String, Object>>() {}
                 );
                 
@@ -251,9 +301,9 @@ public class JsonFileController {
         String path = folderPath + novelName + ".json";
 
         try {
-            ClassPathResource resource = new ClassPathResource(path);
+            byte[] jsonBytes = loadDataBytes(path);
             
-            if (!resource.exists()) {
+            if (jsonBytes == null) {
                 System.err.println("文件不存在: " + path);
                 
                 response.put("success", false);
@@ -263,9 +313,9 @@ public class JsonFileController {
                 return response;
             }
 
-            try (InputStream inputStream = resource.getInputStream()) {
+            {
                 Map<String, Object> data = objectMapper.readValue(
-                    inputStream, 
+                    jsonBytes, 
                     new TypeReference<Map<String, Object>>() {}
                 );
                 
@@ -418,9 +468,9 @@ public class JsonFileController {
         String path = folderPath + novelName + ".json";
 
         try {
-            ClassPathResource resource = new ClassPathResource(path);
+            byte[] jsonBytes = loadDataBytes(path);
             
-            if (!resource.exists()) {
+            if (jsonBytes == null) {
                 System.err.println("文件不存在: " + path);
                 
                 response.put("success", false);
@@ -430,9 +480,9 @@ public class JsonFileController {
                 return response;
             }
 
-            try (InputStream inputStream = resource.getInputStream()) {
+            {
                 Map<String, Object> data = objectMapper.readValue(
-                    inputStream, 
+                    jsonBytes, 
                     new TypeReference<Map<String, Object>>() {}
                 );
                 
@@ -519,10 +569,9 @@ public class JsonFileController {
         String path = folderPath + novelName + ".json";
 
         try {
-            ClassPathResource resource = new ClassPathResource(path);
-            // System.out.println("文件是否存在: " + resource.exists());
+            byte[] jsonBytes = loadDataBytes(path);
             
-            if (!resource.exists()) {
+            if (jsonBytes == null) {
                 System.err.println("文件不存在: " + path);
                 
                 // 返回标准错误格式
@@ -533,10 +582,9 @@ public class JsonFileController {
                 return response;
             }
 
-            try (InputStream inputStream = resource.getInputStream()) {
-
+            {
                 Map<String, Object> data = objectMapper.readValue(
-                    inputStream, 
+                    jsonBytes, 
                     new TypeReference<Map<String, Object>>() {}
                 );
                 
@@ -608,11 +656,10 @@ public class JsonFileController {
         Map<String, Object> response = new HashMap<>();
         
         try {
-            ClassPathResource resource = new ClassPathResource("data/daily.json");
-            System.out.println("文件是否存在: " + resource.exists());
+            byte[] jsonBytes = loadDataBytes("data/daily.json");
             
-            if (!resource.exists()) {
-                System.err.println("文件不存在: data/daily.json");
+            if (jsonBytes == null) {
+                System.err.println("文件不存在: data/daily.json 且远程地址不可用");
                 
                 // 返回标准错误格式
                 response.put("success", false);
@@ -622,21 +669,19 @@ public class JsonFileController {
                 return response;
             }
             
-            try (InputStream inputStream = resource.getInputStream()) {
-                Map<String, Object> data = objectMapper.readValue(
-                    inputStream, 
-                    new TypeReference<Map<String, Object>>() {}
-                );
-                
-                response.put("success", true);
-                response.put("code", 200);
-                response.put("message", "数据获取成功");
-                response.put("data", data);
-                response.put("time", LocalDateTime.now()
-                .format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")));
-                
-                return response;
-            }
+            Map<String, Object> data = objectMapper.readValue(
+                jsonBytes, 
+                new TypeReference<Map<String, Object>>() {}
+            );
+            
+            response.put("success", true);
+            response.put("code", 200);
+            response.put("message", "数据获取成功");
+            response.put("data", data);
+            response.put("time", LocalDateTime.now()
+            .format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")));
+            
+            return response;
             
         } catch (IOException e) {
             System.err.println("读取 JSON 失败: " + e.getMessage());
@@ -652,6 +697,42 @@ public class JsonFileController {
     }
 
     /**
+     * 读取 data/ 下数据：按请求 cookie（env=true → 本地 dev 地址，否则生产地址）
+     * 拼接（数据基础地址 + 去掉 data/ 前缀的相对路径），
+     * 失败时回退本地 classpath data/xxx.json
+     * @return JSON 字节内容；本地文件也不存在时返回 null
+     */
+    private byte[] loadDataBytes(String relativePath) {
+        String baseUrl = resolveBaseUrl();
+        if (baseUrl != null && !baseUrl.isBlank()) {
+            String remoteUrl = baseUrl + relativePath.replaceFirst("^data/", "");
+            try (InputStream in = new java.net.URI(remoteUrl).toURL().openStream()) {
+                byte[] bytes = in.readAllBytes();
+                // 简单校验内容是 JSON，防止远程 404 时拿到 HTML 页面
+                String head = new String(bytes, 0, Math.min(bytes.length, 16), StandardCharsets.UTF_8).trim();
+                if (head.startsWith("{") || head.startsWith("[")) {
+                    System.out.println("远程读取数据成功: " + remoteUrl);
+                    return bytes;
+                }
+                System.err.println("远程返回非 JSON 内容，回退本地文件: " + remoteUrl);
+            } catch (Exception e) {
+                System.err.println("远程读取数据失败，回退本地文件 " + relativePath + ": " + e.getMessage());
+            }
+        }
+        
+        ClassPathResource resource = new ClassPathResource(relativePath);
+        if (!resource.exists()) {
+            return null;
+        }
+        try (InputStream in = resource.getInputStream()) {
+            return in.readAllBytes();
+        } catch (IOException e) {
+            System.err.println("读取本地文件失败 " + relativePath + ": " + e.getMessage());
+            return null;
+        }
+    }
+
+    /**
      *  每日弹窗 数据 V2版本 - 返回优化后的数据格式，支持随机选择和每日只显示一次
      */
     @GetMapping("/pop.daily.v2")
@@ -659,14 +740,15 @@ public class JsonFileController {
         Map<String, Object> responseData = new HashMap<>();
         
         try {
-            ClassPathResource resource = new ClassPathResource("data/daily.json");
+            byte[] jsonBytes = loadDataBytes("data/daily.json");
             
-            if (!resource.exists()) {
-                System.err.println("文件不存在: data/daily.json");
+            if (jsonBytes == null) {
+                System.err.println("文件不存在: data/daily.json 且远程地址不可用");
                 
                 responseData.put("success", false);
                 responseData.put("code", 404);
                 responseData.put("message", "文件不存在");
+                responseData.put("env", resolveEnv());
                 responseData.put("time", LocalDateTime.now()
                         .format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")));
                 return responseData;
@@ -690,10 +772,10 @@ public class JsonFileController {
             
             // 如果已经显示过，仍然返回完整数据（便于验证随机能力）
             if (hasShownToday) {
-                // 读取数据文件以返回完整数据
-                try (InputStream inputStream = resource.getInputStream()) {
+                // 读取数据以返回完整数据（优先远程，失败回退本地）
+                {
                     Map<String, Object> originalData = objectMapper.readValue(
-                        inputStream, 
+                        jsonBytes, 
                         new TypeReference<Map<String, Object>>() {}
                     );
                     
@@ -756,6 +838,7 @@ public class JsonFileController {
                     responseData.put("success", true);
                     responseData.put("code", 200);
                     responseData.put("message", "今日弹窗已显示过");
+                    responseData.put("env", resolveEnv());
                     responseData.put("data", data);
                     responseData.put("time", LocalDateTime.now()
                             .format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")));
@@ -763,10 +846,10 @@ public class JsonFileController {
                 }
             }
             
-            // 第一次调用，读取数据文件
-            try (InputStream inputStream = resource.getInputStream()) {
+            // 第一次调用，读取数据（优先远程，失败回退本地）
+            {
                 Map<String, Object> originalData = objectMapper.readValue(
-                    inputStream, 
+                    jsonBytes, 
                     new TypeReference<Map<String, Object>>() {}
                 );
                 
@@ -835,6 +918,7 @@ public class JsonFileController {
                 responseData.put("success", true);
                 responseData.put("code", 200);
                 responseData.put("message", "数据获取成功");
+                responseData.put("env", resolveEnv());
                 responseData.put("data", data);
                 responseData.put("time", LocalDateTime.now()
                         .format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")));
@@ -849,6 +933,7 @@ public class JsonFileController {
             responseData.put("success", false);
             responseData.put("code", 500);
             responseData.put("message", "读取数据失败: " + e.getMessage());
+            responseData.put("env", resolveEnv());
             responseData.put("time", LocalDateTime.now()
                     .format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")));
             
@@ -868,16 +953,16 @@ public class JsonFileController {
             int volumeNum = 1;
             while (true) {
                 String volumePath = "data/unsheathed/volume" + volumeNum + ".json";
-                ClassPathResource resource = new ClassPathResource(volumePath);
+                byte[] jsonBytes = loadDataBytes(volumePath);
                 
-                if (!resource.exists()) {
+                if (jsonBytes == null) {
                     // 如果找不到当前卷文件，则停止查找
                     break;
                 }
                 
-                try (InputStream inputStream = resource.getInputStream()) {
+                {
                     Map<String, Object> volumeData = objectMapper.readValue(
-                        inputStream, 
+                        jsonBytes, 
                         new TypeReference<Map<String, Object>>() {}
                     );
                     
@@ -956,16 +1041,16 @@ public class JsonFileController {
             int volumeNum = 1;
             while (true) {
                 String volumePath = "data/unsheathed/volume" + volumeNum + ".json";
-                ClassPathResource resource = new ClassPathResource(volumePath);
+                byte[] jsonBytes = loadDataBytes(volumePath);
                 
-                if (!resource.exists()) {
+                if (jsonBytes == null) {
                     // 如果找不到当前卷文件，则停止查找
                     break;
                 }
                 
-                try (InputStream inputStream = resource.getInputStream()) {
+                {
                     Map<String, Object> volumeData = objectMapper.readValue(
-                        inputStream, 
+                        jsonBytes, 
                         new TypeReference<Map<String, Object>>() {}
                     );
                     
@@ -1047,18 +1132,18 @@ public class JsonFileController {
         }
 
         String volumePath = "data/unsheathed/volume" + volumeNumber + ".json";
-        ClassPathResource resource = new ClassPathResource(volumePath);
+        byte[] jsonBytes = loadDataBytes(volumePath);
 
-        if (!resource.exists()) {
+        if (jsonBytes == null) {
             response.put("success", false);
             response.put("code", 404);
             response.put("message", "卷文件不存在: " + volumePath);
             return response;
         }
 
-        try (InputStream inputStream = resource.getInputStream()) {
+        try {
             Map<String, Object> volumeData = objectMapper.readValue(
-                inputStream,
+                jsonBytes,
                 new TypeReference<Map<String, Object>>() {}
             );
 
