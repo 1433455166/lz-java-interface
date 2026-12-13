@@ -69,7 +69,7 @@ public class UserAuthService {
                     permission INT NOT NULL DEFAULT 1,
                     create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
                     update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+                )
                 """);
     }
 
@@ -80,7 +80,7 @@ public class UserAuthService {
     private void ensurePermissionColumn() {
         Integer count = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM information_schema.COLUMNS "
-                        + "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'user_login' AND COLUMN_NAME = 'permission'",
+                        + "WHERE LOWER(TABLE_NAME) = 'user_login' AND LOWER(COLUMN_NAME) = 'permission'",
                 Integer.class);
         if (count == null || count == 0) {
             jdbcTemplate.execute("ALTER TABLE user_login ADD COLUMN permission INT NOT NULL DEFAULT 1");
