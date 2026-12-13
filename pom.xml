@@ -10,7 +10,7 @@
 	</parent>
 	<groupId>com.example</groupId>
 	<artifactId>demo</artifactId>
-	<version>0.0.6-SNAPSHOT</version>
+	<version>0.0.8-SNAPSHOT</version>
 	<name>java-test</name>
 	<description>Demo project for Spring Boot</description>
 	<url/>
@@ -56,6 +56,17 @@
 			<scope>runtime</scope>
 		</dependency>
 		
+		<!-- 邮件发送（邮箱验证码登录） -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-mail</artifactId>
+		</dependency>
+		<!-- 密码加密（BCrypt，仅引入 crypto 工具，不会开启 Spring Security 认证） -->
+		<dependency>
+			<groupId>org.springframework.security</groupId>
+			<artifactId>spring-security-crypto</artifactId>
+		</dependency>
+		
 		<!-- 添加H2数据库依赖用于测试 -->
 		<dependency>
 			<groupId>com.h2database</groupId>
@@ -69,6 +80,9 @@
 			<plugin>
 				<groupId>org.springframework.boot</groupId>
 				<artifactId>spring-boot-maven-plugin</artifactId>
+				<configuration>
+					<jvmArguments>-DsocksProxyHost= -DsocksProxyPort=</jvmArguments>
+				</configuration>
 			</plugin>
 		</plugins>
 	</build>
